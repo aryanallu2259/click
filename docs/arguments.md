@@ -95,10 +95,104 @@ And from the command line:
    more about how to handle files in parameters.
 ```
 
-An optional argument cannot come before a required variadic argument.
-The optional argument would take the first value every time, so its
-default would never be used. Click raises a `TypeError` when it parses
-such a command. Use an option instead.
+### Optional Arguments Before Variadic Arguments
+
+Because arguments are positional, mixing optional arguments with
+variadic arguments (``nargs=-1``) creates ambiguous parsing. Click
+handles the two cases differently depending on whether the variadic
+argument is required or optional.
+
+**Optional before required variadic.** An optional argument before a
+required variadic argument is disallowed. The variadic argument
+consumes all remaining values from left to right, so the optional
+argument would always capture the first value and its default would
+never be used. Click raises a `TypeError` when it detects this.
+
+```{eval-rst}
+.. click:example::
+
+    @click.command()
+    @click.argument('name', default='World')
+    @click.argument('files', nargs=-1, required=True)
+    def greet(name, files):
+        click.echo(f"Hello {name}!")
+        for f in files:
+            click.echo(f"Processing {f}")
+```
+
+```
+Error: Parsing optional argument 'name' before required variadic
+argument 'files' is ambiguous. Use an option instead.
+```
+
+Use an ``--option`` for the optional value instead:
+
+```{eval-rst}
+.. click:example::
+
+    @click.command()
+    @click.option('--name', default='World')
+    @click.argument('files', nargs=-1, required=True)
+    def greet(name, files):
+        click.echo(f"Hello {name}!")
+        for f in files:
+            click.echo(f"Processing {f}")
+
+And from the command line:
+
+.. click:run::
+
+    invoke(greet, args=['a.txt', 'b.txt'])
+```
+
+**Optional before optional variadic.** An optional argument before an
+optional variadic argument (the default, since variadic arguments with
+no explicit ``required=True`` are optional) is technically allowed, but
+the parsing is ambiguous and should be used sparingly. The optional
+argument always captures the first value passed on the command line,
+leaving the remaining values for the variadic argument. If only one
+value is passed, it goes to the optional argument and the variadic
+gets nothing — there is no way for the caller to skip the first
+argument and feed values only to the variadic.
+
+```{eval-rst}
+.. click:example::
+
+    @click.command()
+    @click.argument('mode', default='auto')
+    @click.argument('files', nargs=-1)
+    def process(mode, files):
+        click.echo(f"Mode: {mode}")
+        for f in files:
+            click.echo(f"File: {f}")
+
+And from the command line:
+
+.. click:run::
+
+    invoke(process, args=['fast', 'a.txt', 'b.txt'])
+```
+
+The caller cannot distinguish "set mode to X" from "process file X".
+Prefer options for any value that should be independently optional:
+
+```{eval-rst}
+.. click:example::
+
+    @click.command()
+    @click.option('--mode', default='auto')
+    @click.argument('files', nargs=-1)
+    def process(mode, files):
+        click.echo(f"Mode: {mode}")
+        for f in files:
+            click.echo(f"File: {f}")
+
+And from the command line:
+
+.. click:run::
+
+    invoke(process, args=['a.txt', 'b.txt'])
+```
 
 ## Argument Escape Sequences
 
